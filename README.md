@@ -75,6 +75,58 @@ still to be built: see `docs/backlog/http-clients.md` in each caller.
 The databases are created by `postgres/init-databases.sql` on the first start of the PostgreSQL volume. After adding
 a database, recreate it: `docker compose down -v && docker compose up -d`.
 
+## Try the Place Order flow
+
+In one terminal, follow the events of every service (`[topic] {json}` per line, Ctrl+C to stop):
+
+```bash
+./log-events.sh                          # all <service>.<event>.event.avro.v1 topics, from the beginning
+./log-events.sh 'orders-checkout\..*'    # only some topics (regex)
+```
+
+In another terminal, put a book in stock and place an order:
+
+```bash
+# 1. stock (Catalog Inventory); once per SKU, then use stock-intakes to add more
+curl -s -u admin:password -X POST http://localhost:8102/api/inventory/positions \
+  -H 'Content-Type: application/json' \
+  -d '{"sku": "BOOK-001", "initialQuantity": 10}'
+
+curl -s -u admin:password -X POST http://localhost:8102/api/inventory/BOOK-001/stock-intakes \
+  -H 'Content-Type: application/json' \
+  -d '{"sku": "BOOK-001", "quantity": 5, "reason": "restock", "reference": "PO-1"}'
+
+# 2. checkout (Orders Checkout): 201 with the Order (status CREATED), or 409 if stock is short
+curl -s -u admin:password -X POST http://localhost:8101/api/orders/start-checkout \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "customerId": "customer-1",
+  "customerEmail": "customer@example.com",
+  "paymentMethodId": "pm-visa-1",
+  "currency": "EUR",
+  "items": [{"sku": "BOOK-001", "quantity": 2, "unitPrice": 19.95}],
+  "shippingAddress": {"name": "Jane Doe", "line1": "Calle Mayor 1", "city": "Madrid", "postalCode": "28013", "country": "ES"}
+}'
+
+# 3. the order is CONFIRMED once the saga ends (up to ~30s on a fresh stack) ({id} is the numeric "id" of the response, not orderId)
+curl -s -u admin:password http://localhost:8101/api/orders/1
+```
+
+Expected events (`./log-events.sh`):
+
+```
+[orders-checkout.order-created.event.avro.v1] ...
+[payments-processing.payment-authorized.event.avro.v1] ...
+[catalog-inventory.stock-reservation-confirmed.event.avro.v1] ...
+[orders-checkout.order-confirmed.event.avro.v1] ...
+[fulfillment-shipping.fulfillment-scheduled.event.avro.v1] ...
+[payments-processing.payment-captured.event.avro.v1] ...
+```
+
+With `--from-beginning` past events come grouped by topic partition, not in the order they happened; new events
+print as they arrive. `log-events.sh` needs `curl` and `awk` (Git Bash has both) to map each event's schema id to its
+topic.
+
 ## Useful commands
 
 ```bash
