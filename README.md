@@ -82,8 +82,11 @@ In one terminal, follow the events of every service (`[topic] {json}` per line, 
 
 ```bash
 ./log-events.sh                          # all <service>.<event>.event.avro.v1 topics, from the beginning
-./log-events.sh 'orders-checkout\..*'    # only some topics (regex)
+./log-events.sh --new                    # only events produced from now on
+./log-events.sh 'orders-checkout\..*'    # only some topics (regex); combines with --new
 ```
+
+The consumer takes ~20s to start before the first event prints.
 
 In another terminal, put a book in stock and place an order:
 
