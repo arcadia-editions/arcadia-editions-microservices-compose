@@ -59,8 +59,9 @@ Most of the flow goes through Kafka events. These steps call another service ove
 | Orders Checkout | `startOrderCheckout`, `confirmOrder` | Catalog Inventory `reserveStock`, `confirmStockReservation` | `arcadia.clients.catalog-inventory.base-url` | `CATALOG_INVENTORY_URL` | `http://catalog-inventory-service:8102/api` | `http://localhost:8102/api` |
 | Catalog Inventory | `expireReservation` | Payments Processing `getPaymentStatus` | `arcadia.clients.payments-processing.base-url` | `PAYMENTS_PROCESSING_URL` | `http://payments-processing-service:8103/api` | `http://localhost:8103/api` |
 
-Credentials: `<CLIENT>_USERNAME` / `<CLIENT>_PASSWORD` (default `admin` / `password`). The HTTP clients themselves are
-still to be built: see `docs/backlog/http-clients.md` in each caller.
+Credentials: `<CLIENT>_USERNAME` / `<CLIENT>_PASSWORD` (default `admin` / `password`). Each client is a Spring
+`@HttpExchange` interface generated from the callee's `openapi.yml`, behind an outbound-port adapter: see
+`docs/backlog/http-clients.md` in each caller.
 
 ## Configuration passed to every service
 
